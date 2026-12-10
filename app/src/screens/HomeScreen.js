@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { useFocusEffect } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { API_URL, apiHost, checkServer } from '../api';
@@ -77,13 +77,23 @@ function ServerStatus({ status, theme }) {
 export default function HomeScreen({ navigation }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
   const status = useServerStatus();
+  // Whether more content sits below the pinned footer (shows a scroll edge).
+  const [moreBelow, setMoreBelow] = useState(false);
+  const scrollState = useRef({ viewport: 0, content: 0, offset: 0 });
+  const updateEdge = (patch) => {
+    const st = Object.assign(scrollState.current, patch);
+    setMoreBelow(st.viewport > 0 && st.content - st.viewport - st.offset > 4);
+  };
 
   const wide = width >= WIDE;
   const contentWidth = Math.min(width, MAX_CONTENT_WIDTH) - space.xl * 2;
-  const frameWidth = Math.floor((contentWidth - space.sm * 2) / 3) - 1;
-  const frameHeight = Math.round(frameWidth * 1.33);
+  const bandGap = 6;
+  const frameWidth = Math.floor((contentWidth - bandGap * 4) / 3);
+  // Short screens get squarer frames so the steps stay in view.
+  const short = height < 700;
+  const frameHeight = Math.round(frameWidth * (short ? 0.85 : 1.33));
 
   const actions = (
     <View style={{ width: contentWidth, gap: space.md }}>
@@ -97,6 +107,9 @@ export default function HomeScreen({ navigation }) {
         accessibilityHint="Opens the camera"
       />
       <ServerStatus status={status} theme={theme} />
+      <AppText role="callout" style={{ color: theme.onBoothMuted }}>
+        Photos go only to the Posely server you run on your computer, and are not saved.
+      </AppText>
     </View>
   );
 
@@ -104,6 +117,10 @@ export default function HomeScreen({ navigation }) {
     <View style={[styles.root, { backgroundColor: theme.booth }]}>
       <StatusBar style="light" />
       <ScrollView
+        scrollEventThrottle={32}
+        onScroll={(e) => updateEdge({ offset: e.nativeEvent.contentOffset.y })}
+        onLayout={(e) => updateEdge({ viewport: e.nativeEvent.layout.height })}
+        onContentSizeChange={(_, h) => updateEdge({ content: h })}
         contentContainerStyle={[
           styles.scroll,
           { paddingTop: insets.top + space.xl, paddingBottom: (wide ? insets.bottom : 0) + space.xl },
@@ -111,8 +128,8 @@ export default function HomeScreen({ navigation }) {
         ]}
       >
         <View style={[styles.column, { width: contentWidth }]}>
-          <AppText role="display" accessibilityRole="header" style={{ color: theme.onBooth }}>
-            POSELY
+          <AppText role="display" accessibilityRole="header" style={[styles.name, short && styles.nameShort, { color: theme.onBooth }]}>
+            Posely
           </AppText>
           <AppText role="body" style={[styles.lede, { color: theme.onBoothMuted }]}>
             Take a photo and Posely draws a pose on top of the camera, sized to your body.
@@ -127,6 +144,7 @@ export default function HomeScreen({ navigation }) {
               poses={SAMPLE_POSES}
               frameWidth={frameWidth}
               frameHeight={frameHeight}
+              gap={bandGap}
               background={theme.boothRaised}
             />
           </View>
@@ -145,16 +163,18 @@ export default function HomeScreen({ navigation }) {
             ))}
           </View>
 
-          <AppText role="callout" style={[styles.privacy, { color: theme.onBoothMuted }]}>
-            Your photo is sent to the Posely server you run on your own computer. It is used to find
-            your pose and is not saved.
-          </AppText>
           {wide && <View style={styles.inlineActions}>{actions}</View>}
         </View>
       </ScrollView>
 
       {!wide && (
-        <View style={[styles.footer, { paddingBottom: insets.bottom + space.lg, backgroundColor: theme.booth }]}>
+        <View
+          style={[
+            styles.footer,
+            { paddingBottom: insets.bottom + space.lg, backgroundColor: theme.booth },
+            moreBelow && { borderTopColor: theme.onBoothMuted, borderTopWidth: StyleSheet.hairlineWidth * 2 },
+          ]}
+        >
           {actions}
         </View>
       )}
@@ -174,7 +194,8 @@ const styles = StyleSheet.create({
   step: { flexDirection: 'row', gap: space.md, alignItems: 'flex-start' },
   stepNumber: { width: 22, textAlign: 'center' },
   stepText: { flex: 1, gap: 2 },
-  privacy: { marginTop: space.xs },
+  name: { textTransform: 'uppercase' },
+  nameShort: { fontSize: 48, lineHeight: 50 },
   footer: { alignItems: 'center', paddingTop: space.md },
   status: { flexDirection: 'row', gap: space.sm, alignItems: 'flex-start' },
   statusIcon: { marginTop: 1 },
