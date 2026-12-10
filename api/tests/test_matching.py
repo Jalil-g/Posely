@@ -52,14 +52,14 @@ def test_pose_with_two_missing_landmarks_still_matches(library):
 
 def test_missing_landmarks_are_not_treated_as_corner_points():
     # Two library poses: B is identical to the user's pose except that its
-    # legs are missing; A has legs but a very different upper body. The old
+    # ankles are missing; A has ankles but a very different upper body. The old
     # zero-filled distance preferred A. Shared-landmark matching picks B.
     user = np.array(
         [[0.5, 0.1], [0.4, 0.2], [0.6, 0.2], [0.35, 0.3], [0.65, 0.3], [0.3, 0.4], [0.7, 0.4],
          [0.45, 0.5], [0.55, 0.5], [0.45, 0.7], [0.55, 0.7], [0.45, 0.9], [0.55, 0.9]]
     )
     b = user.copy()
-    b[9:] = 0
+    b[11:] = 0
     a = user.copy()
     a[3:7] = [[0.4, 0.05], [0.6, 0.05], [0.4, 0.0], [0.6, 0.0]]  # arms straight up
     lib = library_from_array(np.stack([a, b]))
@@ -93,3 +93,21 @@ def test_prefers_library_poses_that_cover_the_users_landmarks():
     upper_only[7:] = 0
     lib = library_from_array(np.stack([upper_only, user]))
     assert [m.id for m in match(user, lib, k=2)] == [1, 0]
+
+
+def test_full_body_photo_ranks_poses_with_legs_first(library):
+    # A real full-body pose: every top suggestion must include legs.
+    i = full_pose_index(library)
+    for result in match(library.poses[i], library, k=3):
+        legs = ~np.isnan(result.pose[9:13]).any(axis=1)
+        assert legs.sum() >= 2
+
+
+def test_legless_pose_still_matches_when_user_has_no_legs():
+    user = np.array(
+        [[0.5, 0.1], [0.4, 0.2], [0.6, 0.2], [0.35, 0.3], [0.65, 0.3], [0.3, 0.4], [0.7, 0.4],
+         [0.45, 0.5], [0.55, 0.5], [0, 0], [0, 0], [0, 0], [0, 0]]
+    )
+    lib = library_from_array(np.stack([user]))
+    user_nan = library_from_array(user[None]).poses[0]
+    assert match(user_nan, lib, k=1)[0].id == 0

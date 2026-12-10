@@ -35,6 +35,12 @@ MIN_SHARED_LANDMARKS = 6
 # hips or legs) win for full-body photos, and the overlay has no legs to match.
 COVERAGE_WEIGHT = 0.3
 
+# Knees and ankles. When the user's legs are visible, library poses with
+# fewer than LEG_MIN of these rank after every pose that has legs: an overlay
+# without legs gives a full-body photo nothing to line the legs up with.
+LEG_INDICES = (9, 10, 11, 12)
+LEG_MIN = 2
+
 
 @dataclass(frozen=True)
 class Match:
@@ -124,7 +130,11 @@ def match(
     score = score + coverage_weight * (1 - count / user_present.sum())
     score = np.where(count >= min_shared, score, np.inf)
 
-    order = np.argsort(score, kind="stable")
+    lacks_legs = np.zeros(len(lib), dtype=bool)
+    if user_present[list(LEG_INDICES)].sum() >= LEG_MIN:
+        lacks_legs = lib_present[:, list(LEG_INDICES)].sum(axis=1) < LEG_MIN
+    # Primary key: has legs (when the user does); secondary: score.
+    order = np.lexsort((score, lacks_legs))
     results: list[Match] = []
     for idx in order[:k]:
         if not np.isfinite(score[idx]):
