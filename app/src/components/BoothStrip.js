@@ -1,33 +1,35 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { poseToBox } from '../poses';
-import { colors, space } from '../theme';
+import { colors } from '../theme';
 import PoseFigure from './PoseFigure';
 import { AppText } from './ui';
 
 /**
- * A photo-booth strip: a row of frames, each holding one pose.
- * When `onSelect` is given the frames are buttons and `selected` is marked.
+ * A photo-booth strip: one continuous white band with the frames set into it,
+ * square-cornered and flat, like the print a booth hands you.
+ * When `onSelect` is given the frames are tabs and `selected` is marked.
  */
-export default function BoothStrip({ poses, frameWidth, frameHeight, selected, onSelect, background, labelPrefix = 'Pose' }) {
+export default function BoothStrip({ poses, frameWidth, frameHeight, selected, onSelect, background, gap = 6, labelPrefix = 'Pose' }) {
+  const stroke = Math.max(2.5, frameWidth / 24);
   return (
-    <View style={styles.strip} accessibilityRole={onSelect ? 'tablist' : undefined}>
+    <View style={[styles.band, { padding: gap, gap }]} accessibilityRole={onSelect ? 'tablist' : undefined}>
       {poses.map((pose, i) => {
         const isSelected = selected === i;
-        const points = poseToBox(pose, { width: frameWidth, height: frameHeight, fill: 0.78 });
+        const points = poseToBox(pose, { width: frameWidth, height: frameHeight, fill: 0.8 });
         const frame = (
           <View
             style={[
-              styles.frame,
               { width: frameWidth, height: frameHeight, backgroundColor: background },
               onSelect && !isSelected && styles.dimmed,
             ]}
           >
-            <PoseFigure points={points} width={frameWidth} height={frameHeight} stroke={Math.max(3, frameWidth / 26)} />
+            <PoseFigure points={points} width={frameWidth} height={frameHeight} stroke={stroke} />
             {onSelect && (
               <AppText role="label" style={styles.number} maxFontSizeMultiplier={1.2}>
                 {i + 1}
               </AppText>
             )}
+            {isSelected && <View pointerEvents="none" style={styles.selected} />}
           </View>
         );
         if (!onSelect) return <View key={i}>{frame}</View>;
@@ -38,7 +40,7 @@ export default function BoothStrip({ poses, frameWidth, frameHeight, selected, o
             accessibilityRole="tab"
             accessibilityLabel={`${labelPrefix} ${i + 1} of ${poses.length}`}
             accessibilityState={{ selected: isSelected }}
-            style={[styles.hit, isSelected && styles.selectedRing]}
+            hitSlop={{ top: gap, bottom: gap }}
           >
             {frame}
           </Pressable>
@@ -49,14 +51,8 @@ export default function BoothStrip({ poses, frameWidth, frameHeight, selected, o
 }
 
 const styles = StyleSheet.create({
-  strip: { flexDirection: 'row', gap: space.sm, justifyContent: 'center' },
-  frame: {
-    borderWidth: 3,
-    borderColor: colors.frame,
-    overflow: 'hidden',
-  },
-  dimmed: { opacity: 0.55 },
-  hit: { padding: 3, borderWidth: 2, borderColor: 'transparent' },
-  selectedRing: { borderColor: colors.accent },
-  number: { position: 'absolute', left: 6, top: 4, color: colors.frame },
+  band: { flexDirection: 'row', backgroundColor: colors.frame, alignSelf: 'center' },
+  dimmed: { opacity: 0.5 },
+  selected: { ...StyleSheet.absoluteFillObject, borderWidth: 3, borderColor: colors.accent },
+  number: { position: 'absolute', left: 5, top: 3, color: colors.frame },
 });
