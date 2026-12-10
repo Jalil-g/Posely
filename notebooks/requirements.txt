@@ -1,0 +1,7 @@
+# Only needed to open the archived notebooks; the API does not use these.
+# Install in a separate virtual environment from api/requirements.txt.
+-r ../api/requirements.txt
+jupyter
+matplotlib
+opencv-python
+torch
