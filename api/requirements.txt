@@ -1,0 +1,8 @@
+# Runtime dependencies for the Posely API. Tested with Python 3.11 and 3.12.
+# mediapipe is held at 0.10.21: later releases removed the mp.solutions.pose
+# API this code uses, and 0.10.21 needs numpy < 2.
+flask==3.1.3
+flask-cors==6.0.5
+mediapipe==0.10.21
+numpy==1.26.4
+pillow==13.0.0
