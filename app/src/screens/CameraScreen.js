@@ -289,7 +289,7 @@ export default function CameraScreen({ navigation }) {
       <View style={[styles.topBar, { paddingTop: insets.top + space.sm }]}>
         <IconButton icon="close" label="Close camera" color={colors.onChrome} background={colors.chromeScrim} onPress={close} />
         <View style={styles.hint} accessibilityLiveRegion="polite">
-          <AppText role="label" style={styles.onChrome} numberOfLines={2}>
+          <AppText role="label" style={styles.onChrome} numberOfLines={2} maxFontSizeMultiplier={1.5}>
             {hint}
           </AppText>
         </View>
