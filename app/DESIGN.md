@@ -14,6 +14,7 @@ colors:
   cyan-300: "#4FE3F0"
   white: "#FFFFFF"
   ink: "#0B0B10"
+  ink-700: "#24242E"
   coral-300: "#FF8A7A"
   coral-900: "#4A0F08"
 typography:
@@ -69,7 +70,7 @@ components:
   button-primary-pressed:
     backgroundColor: "{colors.amber-300}"
   icon-button-chrome:
-    backgroundColor: "rgba(11, 11, 16, 0.6)"
+    backgroundColor: "{colors.ink-700}"
     textColor: "{colors.white}"
     rounded: "{rounded.pill}"
     size: "48px"
@@ -77,6 +78,10 @@ components:
     backgroundColor: "{colors.violet-100}"
     textColor: "{colors.violet-950}"
     padding: "16px"
+  booth-strip:
+    backgroundColor: "{colors.white}"
+    rounded: "0px"
+    padding: "6px"
   booth-frame:
     backgroundColor: "{colors.violet-700}"
     rounded: "0px"
@@ -116,7 +121,7 @@ photo.
 - **Cyan** (`cyan-300`) is only ever the person's **right** limbs. Torso and
   head are white. Every figure stroke sits on a dark under-stroke
   (`rgba(0,0,0,0.55)`) so it reads over bright, dark and busy scenes.
-- **Ink** (`ink`, with 60% and 80% scrims) is the camera chrome.
+- **Ink** (`ink`, raised controls `ink-700`) is the camera chrome.
 - **Coral** is errors only: `coral-900` card, `coral-300` icon.
 
 All text pairs meet 4.5:1 or better. Home follows the system appearance; the
@@ -136,15 +141,19 @@ freely. Use the `AppText` component with a `role`.
 Phone: Home scrolls inside the safe area with a 24 px gutter and a column of
 at most 560 px; the primary button is pinned to the bottom for thumb reach.
 From 700 px wide the button sits under the content and the column centres
-vertically. Camera: full-bleed preview; a top row (close, hint pill, timer,
-flip) and a bottom panel (error card, suggestion strip and legend, Clear or
-Cancel, shutter) both overlay the preview on a 60% ink scrim. Strip frames
-scale with width between 56 and 96 px. Portrait only.
+vertically. Camera: the viewfinder is a 3:4 box (the photo's own shape) fitted between
+the top chrome (close, hide-suggestion, timer, flip, then the hint in the
+title role) and the bottom chrome (a reserved slot holding the strip, an
+error card or a one-line prompt; then legend, shutter). No control ever sits
+on the picture, so no stroke of the figure is hidden. Strip frames scale with
+width between 40 and 80 px; below 700 px tall the chrome tightens. On short
+Home screens the frames go squat, the name shrinks to 48, and a line above
+the pinned footer marks that the steps continue below. Portrait only.
 
 ## Elevation & Depth
 
-Flat. Depth comes from the booth frames (3 px white border) and the scrims
-over the camera. No drop shadows except the text shadow on countdown digits.
+Flat. Depth comes only from the white booth band around the frames and the
+black chrome around the viewfinder. No drop shadows except the text shadow on countdown digits.
 
 ## Shapes
 
@@ -154,11 +163,11 @@ pill are pills; the shutter is a ring around a disc.
 
 ## Components
 
-- `PoseFigure`: stick figure in view coordinates; `suggestion` (bilateral
-  colours on an under-stroke) or `ghost` (thin dashed white, the pose the
-  photo caught).
-- `BoothStrip`: a row of frames holding poses; with `onSelect` the frames are
-  tabs and the selected one gets an amber ring, the rest dim to 55%.
+- `PoseFigure`: stick figure in view coordinates, bilateral colours on a dark
+  under-stroke.
+- `BoothStrip`: one continuous white band with square frames set into it;
+  with `onSelect` the frames are tabs, the selected one gets an amber inner
+  border and the rest dim to 50%.
 - `PrimaryButton`, `TextButton`, `IconButton` in `src/components/ui.js`:
   every one has an accessibility label; touch targets are at least 48.
 - Error card: icon, title naming the problem, body naming the fix, dismiss.
@@ -170,4 +179,5 @@ pill are pills; the shutter is a ring around a disc.
 - Do say what happens to the photo (it goes to the user's own server).
 - Don't use the signage face for buttons, labels or body text.
 - Don't show failures in modals; they appear in place in the bottom panel.
+- Don't put chrome over the viewfinder.
 - Don't claim on-device processing or show reference photos (there are none).
