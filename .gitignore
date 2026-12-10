@@ -1,6 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
 env/
-node_modules/
-.DS_Store
-.expo/
-models/
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Never commit model weights or the scraped reference photos
+*.pth
 images/
+
+# Node / Expo
+node_modules/
+.expo/
+dist/
+web-build/
+*.tsbuildinfo
+
+# Local configuration
+.env
+.env.local
+.env.*.local
+
+# OS / editors
+.DS_Store
