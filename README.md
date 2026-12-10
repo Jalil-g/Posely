@@ -14,7 +14,7 @@ December 2026. See [History](#history) for what changed.
 
 | Home | Suggestion over the camera | Nobody in the photo |
 | --- | --- | --- |
-| <img src="docs/screenshots/home.jpg" width="240" alt="Home screen: the Posely name, three example poses in photo-booth frames, three numbered steps and a Start posing button"> | <img src="docs/screenshots/suggestion.jpg" width="240" alt="Camera screen: a suggested pose drawn as a stick figure over a person, with three suggestion thumbnails and a shutter button"> | <img src="docs/screenshots/no-person.jpg" width="240" alt="Camera screen showing the message Nobody found in the photo"> |
+| <img src="docs/screenshots/home.jpg" width="240" alt="Home screen: the Posely name, three example poses in photo-booth frames, three numbered steps and a Start posing button"> | <img src="docs/screenshots/suggestion.jpg" width="240" alt="Camera screen: a suggested pose drawn as a stick figure over a person, with three suggestions set in a white photo-booth strip below the camera view and a shutter button"> | <img src="docs/screenshots/no-person.jpg" width="240" alt="Camera screen showing the message Nobody found in the photo"> |
 
 The screenshots are the app's own code rendered with react-native-web in a
 browser, with a CC0 photo as the camera feed
