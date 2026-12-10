@@ -1,12 +1,18 @@
+"""Archived: the hackathon's PoseAdvisor CNN and its inference function.
+
+Not used by the API. The trained weights (models/model3.pth, about 2 GB) were
+never committed, so this file cannot run as-is. Kept as a record of the
+January 2024 hackathon work; see README.md in this folder.
+"""
 import torch
 import os
 import numpy as np
 from PIL import Image
-from data_transformation.landmark_utils import most_similar_pose, draw_landmarks, load_pose_array, load_name_array, save_pos_arr, scale_image_predict
+from landmark_utils import most_similar_pose, draw_landmarks, load_pose_array, load_name_array, save_pos_arr, scale_image_predict
 
 import torch.nn as nn
 from torch.optim import Adam
-from data_transformation import dataset_loader
+import dataset_loader
 import torch.functional as F
 import numpy as np
 
