@@ -6,14 +6,11 @@ const SIDE_COLOR = { left: colors.limbLeft, right: colors.limbRight, torso: colo
 
 /**
  * Draws a pose as a stick figure. `points` are view coordinates (from
- * poseToView or poseToBox) with null for missing landmarks.
- *
- * variant="suggestion": the person's left limbs amber, right cyan, torso
- *   white, each over a dark under-stroke so it reads on any camera scene.
- * variant="ghost": a thin dashed white outline (the pose the photo caught).
+ * poseToView or poseToBox) with null for missing landmarks. The person's left
+ * limbs are amber, right cyan, torso and head white, each over a dark
+ * under-stroke so the figure reads on any camera scene.
  */
-export default function PoseFigure({ points, width, height, stroke = 6, variant = 'suggestion' }) {
-  const ghost = variant === 'ghost';
+export default function PoseFigure({ points, width, height, stroke = 6 }) {
   const bones = BONES.filter((b) => points[b.from] && points[b.to]);
   const nose = points[0];
   const shoulders = points[1] && points[2];
@@ -21,7 +18,7 @@ export default function PoseFigure({ points, width, height, stroke = 6, variant 
     ? Math.max(stroke * 1.6, Math.hypot(points[1][0] - points[2][0], points[1][1] - points[2][1]) * HEAD_RATIO)
     : stroke * 2.2;
 
-  const lines = (color, width, dash) =>
+  const lines = (color, w) =>
     bones.map((b) => (
       <Line
         key={`${b.from}-${b.to}`}
@@ -30,30 +27,19 @@ export default function PoseFigure({ points, width, height, stroke = 6, variant 
         x2={points[b.to][0]}
         y2={points[b.to][1]}
         stroke={color ?? SIDE_COLOR[b.side]}
-        strokeWidth={width}
+        strokeWidth={w}
         strokeLinecap="round"
-        strokeDasharray={dash}
       />
     ));
 
   return (
     <Svg width={width} height={height} pointerEvents="none">
-      {ghost ? (
-        <G>
-          {lines(colors.ghost, Math.max(2, stroke * 0.4), [stroke, stroke * 0.8])}
-          {nose && (
-            <Circle cx={nose[0]} cy={nose[1]} r={headRadius} stroke={colors.ghost}
-              strokeWidth={Math.max(2, stroke * 0.4)} strokeDasharray={[stroke, stroke * 0.8]} fill="none" />
-          )}
-        </G>
-      ) : (
-        <G>
-          {lines(colors.figureOutline, stroke + 4)}
-          {nose && <Circle cx={nose[0]} cy={nose[1]} r={headRadius} stroke={colors.figureOutline} strokeWidth={stroke + 4} fill="none" />}
-          {lines(null, stroke)}
-          {nose && <Circle cx={nose[0]} cy={nose[1]} r={headRadius} stroke={colors.torso} strokeWidth={stroke} fill="none" />}
-        </G>
-      )}
+      <G>
+        {lines(colors.figureOutline, stroke + 4)}
+        {nose && <Circle cx={nose[0]} cy={nose[1]} r={headRadius} stroke={colors.figureOutline} strokeWidth={stroke + 4} fill="none" />}
+        {lines(null, stroke)}
+        {nose && <Circle cx={nose[0]} cy={nose[1]} r={headRadius} stroke={colors.torso} strokeWidth={stroke} fill="none" />}
+      </G>
     </Svg>
   );
 }

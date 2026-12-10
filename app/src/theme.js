@@ -15,6 +15,7 @@ const palette = {
   cyan300: '#4FE3F0',
   white: '#FFFFFF',
   ink: '#0B0B10',
+  ink700: '#24242E',
   ink80: 'rgba(11, 11, 16, 0.8)',
   ink60: 'rgba(11, 11, 16, 0.6)',
   coral300: '#FF8A7A',
@@ -49,6 +50,7 @@ const shared = {
   accentPressed: palette.amber300,
   onAccent: palette.amber950,
   chrome: palette.ink,
+  chromeRaised: palette.ink700,
   chromeScrim: palette.ink60,
   chromeSolid: palette.ink80,
   onChrome: palette.white,
@@ -61,7 +63,6 @@ const shared = {
   limbRight: palette.cyan300,
   torso: palette.white,
   figureOutline: 'rgba(0, 0, 0, 0.55)',
-  ghost: 'rgba(255, 255, 255, 0.6)',
 };
 
 export function useTheme() {

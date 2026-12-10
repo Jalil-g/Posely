@@ -11,6 +11,7 @@ import {
   Linking,
   Pressable,
   StyleSheet,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,8 +19,8 @@ import { apiHost, ErrorKind, PHOTO_TIMEOUT_MS, PoselyError, suggestPoses } from 
 import BoothStrip from '../components/BoothStrip';
 import PoseFigure from '../components/PoseFigure';
 import { AppText, IconButton, PrimaryButton, TextButton } from '../components/ui';
-import { poseToView } from '../poses';
-import { colors, motion, radius, space, touch } from '../theme';
+import { poseToView, SAMPLE_POSES } from '../poses';
+import { colors, motion, radius, space, useTheme } from '../theme';
 
 const TIMER_STEPS = [0, 3, 10];
 
@@ -75,35 +76,52 @@ function useReduceMotion() {
 }
 
 function PermissionScreen({ permission, requestPermission, onClose, insets }) {
+  const theme = useTheme();
   const canAsk = permission.canAskAgain;
+  const { width } = useWindowDimensions();
+  const frameWidth = Math.min(140, Math.round(width * 0.3));
   return (
-    <View style={[styles.permission, { paddingTop: insets.top + space.xxl, paddingBottom: insets.bottom + space.xl }]}>
+    <View
+      style={[
+        styles.permission,
+        { backgroundColor: theme.booth, paddingTop: insets.top + space.xxl, paddingBottom: insets.bottom + space.xl },
+      ]}
+    >
       <StatusBar style="light" />
       <View style={styles.permissionBody}>
-        <Ionicons name="camera-outline" size={48} color={colors.onChrome} />
-        <AppText role="title" accessibilityRole="header" style={styles.onChrome}>
-          Posely needs the camera
-        </AppText>
-        <AppText role="body" style={styles.onChromeMuted}>
-          It draws the suggested pose over the live camera. A photo is sent to your own Posely
-          server only when you press the shutter.
-        </AppText>
-        {!canAsk && (
-          <AppText role="callout" style={styles.onChromeMuted}>
-            Camera access is turned off for Posely. Turn it on in Settings.
+        <View accessible={false} importantForAccessibility="no-hide-descendants">
+          <BoothStrip
+            poses={[SAMPLE_POSES[0]]}
+            frameWidth={frameWidth}
+            frameHeight={Math.round(frameWidth * 1.33)}
+            background={theme.boothRaised}
+          />
+        </View>
+        <View style={[styles.permissionPlate, { backgroundColor: theme.plate }]}>
+          <AppText role="title" accessibilityRole="header" style={{ color: theme.onPlate }}>
+            Posely needs the camera
           </AppText>
-        )}
+          <AppText role="body" style={{ color: theme.onPlateMuted }}>
+            It draws the suggested pose over the live camera. A photo is sent to your own Posely
+            server only when you press the shutter.
+          </AppText>
+          {!canAsk && (
+            <AppText role="callout" style={{ color: theme.onPlate }}>
+              Camera access is turned off for Posely. Turn it on in Settings.
+            </AppText>
+          )}
+        </View>
       </View>
       <View style={styles.permissionActions}>
         <PrimaryButton
           label={canAsk ? 'Allow camera' : 'Open Settings'}
-          color={colors.accent}
-          pressedColor={colors.accentPressed}
-          textColor={colors.onAccent}
+          color={theme.accent}
+          pressedColor={theme.accentPressed}
+          textColor={theme.onAccent}
           onPress={canAsk ? requestPermission : () => Linking.openSettings()}
         />
         <View style={styles.center}>
-          <TextButton label="Not now" color={colors.onChrome} onPress={onClose} />
+          <TextButton label="Not now" color={theme.onBooth} onPress={onClose} />
         </View>
       </View>
     </View>
@@ -125,7 +143,11 @@ export default function CameraScreen({ navigation }) {
   const [selected, setSelected] = useState(0);
   const [error, setError] = useState(null);
   const [cameraReady, setCameraReady] = useState(false);
-  const [preview, setPreview] = useState({ width: 0, height: 0 });
+  // The area between the top and bottom chrome; the viewfinder is a 3:4 box
+  // fitted inside it, so no control ever sits on top of the picture.
+  const [area, setArea] = useState({ width: 0, height: 0 });
+  const window = useWindowDimensions();
+  const compact = window.height < 700;
 
   const flash = useRef(new Animated.Value(0)).current;
   const busy = phase === 'countdown' || phase === 'thinking';
@@ -213,16 +235,25 @@ export default function CameraScreen({ navigation }) {
   const suggestions = result?.response.suggestions ?? [];
   const current = suggestions[selected];
   const imageSize = result?.response.image_size;
-  const mapping = imageSize && preview.width > 0 && {
+
+  // Fit a portrait 3:4 viewfinder (the photo's own shape) into the area.
+  const previewW = Math.floor(Math.min(area.width, (area.height * 3) / 4));
+  const previewH = Math.floor((previewW * 4) / 3);
+  const mapping = imageSize && previewW > 0 && {
     photoWidth: imageSize.width,
     photoHeight: imageSize.height,
-    viewWidth: preview.width,
-    viewHeight: preview.height,
+    viewWidth: previewW,
+    viewHeight: previewH,
     mirror: result.mirror,
   };
-  const strokeWidth = Math.max(5, Math.round(preview.width / 60));
-  // Strip frames grow on tablets but stay compact on phones.
-  const frameWidth = Math.round(Math.min(96, Math.max(56, preview.width / 7)));
+  const strokeWidth = Math.max(5, Math.round(previewW / 60));
+
+  // Strip frames: three across a band that fits beside nothing else.
+  const gutter = compact ? space.md : space.lg;
+  const frameWidth = Math.round(Math.min(80, Math.max(40, (window.width - gutter * 2) / 7)));
+  const frameHeight = Math.round(frameWidth * (compact ? 1.15 : 1.33));
+  const stripRowHeight = frameHeight + 12;
+  const shutterSize = compact ? 64 : 76;
 
   const hint = (() => {
     if (phase === 'countdown') return 'Get into position';
@@ -236,134 +267,155 @@ export default function CameraScreen({ navigation }) {
   return (
     <View style={styles.root}>
       <StatusBar style="light" />
-      <View
-        style={StyleSheet.absoluteFill}
-        onLayout={(e) => setPreview(e.nativeEvent.layout)}
-      >
-        <CameraView
-          ref={cameraRef}
-          style={StyleSheet.absoluteFill}
-          facing={facing}
-          mode="picture"
-          onCameraReady={() => setCameraReady(true)}
-          onMountError={() => setError('camera')}
-          accessibilityLabel="Camera preview"
-        />
-        {mapping && current && (
-          <View style={StyleSheet.absoluteFill} pointerEvents="none">
-            <PoseFigure
-              variant="ghost"
-              points={poseToView(result.response.user_pose, mapping)}
-              width={preview.width}
-              height={preview.height}
-              stroke={strokeWidth}
-            />
-          </View>
-        )}
-        {mapping && current && (
-          <View
-            style={StyleSheet.absoluteFill}
-            pointerEvents="none"
-            accessible
-            accessibilityLabel={`Suggested pose ${selected + 1} of ${suggestions.length}, drawn over the camera`}
-          >
-            <PoseFigure
-              points={poseToView(current.aligned_pose, mapping)}
-              width={preview.width}
-              height={preview.height}
-              stroke={strokeWidth}
-            />
-          </View>
-        )}
-        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.flash, { opacity: flash }]} />
-        {phase === 'countdown' && count > 0 && (
-          <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="box-none">
-            <AppText role="countdown" style={styles.countdown} accessibilityLiveRegion="assertive">
-              {count}
-            </AppText>
-          </View>
-        )}
-      </View>
 
       {/* Top chrome */}
-      <View style={[styles.topBar, { paddingTop: insets.top + space.sm }]}>
-        <IconButton icon="close" label="Close camera" color={colors.onChrome} background={colors.chromeScrim} onPress={close} />
-        <View style={styles.hint} accessibilityLiveRegion="polite">
-          <AppText role="label" style={styles.onChrome} numberOfLines={2} maxFontSizeMultiplier={1.5}>
-            {hint}
-          </AppText>
-        </View>
-        <View style={styles.topRight}>
-          <IconButton
-            icon="timer-outline"
-            label={timer ? `Self-timer ${timer} seconds` : 'Self-timer off'}
-            accessibilityHint="Changes the self-timer"
-            color={timer ? colors.accent : colors.onChrome}
-            background={colors.chromeScrim}
-            size={22}
-            onPress={() => setTimer((t) => TIMER_STEPS[(TIMER_STEPS.indexOf(t) + 1) % TIMER_STEPS.length])}
-          >
-            {timer > 0 && (
-              <AppText role="label" style={{ color: colors.accent }} maxFontSizeMultiplier={1.2}>
-                {timer}s
-              </AppText>
+      <View style={[styles.top, { paddingTop: insets.top + space.sm, paddingHorizontal: gutter }]}>
+        <View style={styles.topRow}>
+          <IconButton icon="close" label="Close camera" color={colors.onChrome} background={colors.chromeRaised} onPress={close} />
+          <View style={styles.topRight}>
+            {phase === 'match' && (
+              <IconButton
+                icon="eye-off-outline"
+                label="Hide suggested pose"
+                accessibilityHint="Removes the suggestion and goes back to aiming"
+                color={colors.onChrome}
+                background={colors.chromeRaised}
+                onPress={clearSuggestions}
+              />
             )}
-          </IconButton>
-          <IconButton
-            icon="camera-reverse-outline"
-            label={facing === 'back' ? 'Switch to front camera' : 'Switch to back camera'}
-            color={colors.onChrome}
-            background={colors.chromeScrim}
-            onPress={() => {
-              setFacing((f) => (f === 'back' ? 'front' : 'back'));
-              setCameraReady(false);
-              clearSuggestions();
-            }}
-          />
+            <IconButton
+              icon="timer-outline"
+              label={timer ? `Self-timer ${timer} seconds` : 'Self-timer off'}
+              accessibilityHint="Changes the self-timer"
+              color={timer ? colors.accent : colors.onChrome}
+              background={colors.chromeRaised}
+              size={22}
+              onPress={() => setTimer((t) => TIMER_STEPS[(TIMER_STEPS.indexOf(t) + 1) % TIMER_STEPS.length])}
+            >
+              {timer > 0 && (
+                <AppText role="label" style={{ color: colors.accent }} maxFontSizeMultiplier={1.2}>
+                  {timer}s
+                </AppText>
+              )}
+            </IconButton>
+            <IconButton
+              icon="camera-reverse-outline"
+              label={facing === 'back' ? 'Switch to front camera' : 'Switch to back camera'}
+              color={colors.onChrome}
+              background={colors.chromeRaised}
+              onPress={() => {
+                setFacing((f) => (f === 'back' ? 'front' : 'back'));
+                setCameraReady(false);
+                clearSuggestions();
+              }}
+            />
+          </View>
         </View>
+        <AppText
+          role={compact ? 'headline' : 'title'}
+          style={[styles.onChrome, styles.hint]}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          minimumFontScale={0.8}
+          maxFontSizeMultiplier={1.4}
+          accessibilityLiveRegion="polite"
+        >
+          {hint}
+        </AppText>
+      </View>
+
+      {/* Viewfinder */}
+      <View style={styles.area} onLayout={(e) => setArea(e.nativeEvent.layout)}>
+        {previewW > 0 && (
+          <View style={{ width: previewW, height: previewH, overflow: 'hidden' }}>
+            <CameraView
+              ref={cameraRef}
+              style={StyleSheet.absoluteFill}
+              facing={facing}
+              mode="picture"
+              ratio="4:3"
+              onCameraReady={() => setCameraReady(true)}
+              onMountError={() => setError('camera')}
+              accessibilityLabel="Camera preview"
+            />
+            {mapping && current && (
+              <View
+                style={StyleSheet.absoluteFill}
+                pointerEvents="none"
+                accessible
+                accessibilityLabel={`Suggested pose ${selected + 1} of ${suggestions.length}, drawn over the camera`}
+              >
+                <PoseFigure
+                  points={poseToView(current.aligned_pose, mapping)}
+                  width={previewW}
+                  height={previewH}
+                  stroke={strokeWidth}
+                />
+              </View>
+            )}
+            <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, styles.flash, { opacity: flash }]} />
+            {phase === 'countdown' && count > 0 && (
+              <View style={[StyleSheet.absoluteFill, styles.center]} pointerEvents="box-none">
+                <AppText role="countdown" style={styles.countdown} accessibilityLiveRegion="assertive">
+                  {count}
+                </AppText>
+              </View>
+            )}
+          </View>
+        )}
       </View>
 
       {/* Bottom chrome */}
-      <View style={[styles.bottomBar, { paddingBottom: insets.bottom + space.lg }]}>
-        {message && (
-          <View style={styles.error} accessible accessibilityRole="alert">
-            <Ionicons name="alert-circle" size={22} color={colors.danger} />
-            <View style={styles.errorText}>
-              <AppText role="headline" style={styles.onChrome}>{message.title}</AppText>
-              <AppText role="callout" style={styles.onChromeMuted}>{message.body}</AppText>
+      <View style={[styles.bottom, { paddingBottom: insets.bottom + (compact ? space.sm : space.lg), paddingHorizontal: gutter }]}>
+        <View style={[styles.slot, { minHeight: stripRowHeight }]}>
+          {message ? (
+            <View style={styles.error} accessible accessibilityRole="alert">
+              <Ionicons name="alert-circle" size={22} color={colors.danger} />
+              <View style={styles.errorText}>
+                <AppText role="headline" style={styles.onChrome}>{message.title}</AppText>
+                <AppText role="callout" style={styles.onChromeMuted}>{message.body}</AppText>
+              </View>
+              <IconButton icon="close" label="Dismiss message" color={colors.onChrome} size={20} onPress={() => setError(null)} />
             </View>
-            <IconButton icon="close" label="Dismiss message" color={colors.onChrome} size={20} onPress={() => setError(null)} />
-          </View>
-        )}
-
-        {phase === 'match' && suggestions.length > 0 && (
-          <View style={styles.stripArea}>
+          ) : phase === 'match' && suggestions.length > 0 ? (
             <BoothStrip
               poses={suggestions.map((s) => s.pose)}
               frameWidth={frameWidth}
-              frameHeight={Math.round(frameWidth * 1.33)}
+              frameHeight={frameHeight}
               selected={selected}
               onSelect={(i) => {
                 setSelected(i);
                 Haptics.selectionAsync().catch(() => {});
               }}
-              background={colors.chromeSolid}
+              background={colors.chrome}
             />
-            <View style={styles.legend} accessible accessibilityLabel="Amber lines are your left side. Cyan lines are your right side.">
-              <View style={[styles.swatch, { backgroundColor: colors.limbLeft }]} />
-              <AppText role="label" style={styles.onChromeMuted}>Your left</AppText>
-              <View style={[styles.swatch, { backgroundColor: colors.limbRight }]} />
-              <AppText role="label" style={styles.onChromeMuted}>Your right</AppText>
-            </View>
-          </View>
-        )}
+          ) : (
+            <AppText role="callout" style={[styles.onChromeMuted, styles.slotHint]}>
+              {phase === 'thinking' ? 'Your three poses will appear here.' : 'Take a photo to get three poses.'}
+            </AppText>
+          )}
+        </View>
 
         <View style={styles.controls}>
           <View style={styles.side}>
-            {phase === 'match' && (
-              <TextButton label="Clear" color={colors.onChrome} onPress={clearSuggestions} accessibilityHint="Removes the suggested pose" />
-            )}
-            {phase === 'countdown' && <TextButton label="Cancel" color={colors.onChrome} onPress={cancelCountdown} />}
+            {phase === 'countdown' ? (
+              <TextButton label="Cancel" color={colors.onChrome} onPress={cancelCountdown} />
+            ) : phase === 'match' ? (
+              <View
+                style={styles.legend}
+                accessible
+                accessibilityLabel="Amber lines are your left side. Cyan lines are your right side."
+              >
+                <View style={styles.legendRow}>
+                  <View style={[styles.swatch, { backgroundColor: colors.limbLeft }]} />
+                  <AppText role="callout" style={styles.onChrome}>Your left</AppText>
+                </View>
+                <View style={styles.legendRow}>
+                  <View style={[styles.swatch, { backgroundColor: colors.limbRight }]} />
+                  <AppText role="callout" style={styles.onChrome}>Your right</AppText>
+                </View>
+              </View>
+            ) : null}
           </View>
           <Pressable
             accessibilityRole="button"
@@ -372,9 +424,18 @@ export default function CameraScreen({ navigation }) {
             accessibilityState={{ disabled: busy || !cameraReady, busy: phase === 'thinking' }}
             disabled={busy || !cameraReady}
             onPress={onShutter}
-            style={({ pressed }) => [styles.shutter, { opacity: !cameraReady ? 0.5 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] }]}
+            style={({ pressed }) => [
+              styles.shutter,
+              { width: shutterSize, height: shutterSize, borderRadius: shutterSize / 2 },
+              { opacity: !cameraReady ? 0.5 : 1, transform: [{ scale: pressed ? 0.94 : 1 }] },
+            ]}
           >
-            <View style={styles.shutterInner}>
+            <View
+              style={[
+                styles.shutterInner,
+                { width: shutterSize - 16, height: shutterSize - 16, borderRadius: (shutterSize - 16) / 2 },
+              ]}
+            >
               {phase === 'thinking' && <ActivityIndicator color={colors.chrome} />}
             </View>
           </Pressable>
@@ -385,8 +446,6 @@ export default function CameraScreen({ navigation }) {
   );
 }
 
-const SHUTTER = 76;
-
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: colors.chrome },
   center: { alignItems: 'center', justifyContent: 'center' },
@@ -394,36 +453,14 @@ const styles = StyleSheet.create({
   onChromeMuted: { color: colors.onChromeMuted },
   flash: { backgroundColor: colors.frame },
   countdown: { color: colors.frame, textShadowColor: colors.figureOutline, textShadowRadius: 12, textShadowOffset: { width: 0, height: 2 } },
-  topBar: {
-    position: 'absolute',
-    top: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.sm,
-    paddingHorizontal: space.lg,
-  },
+  top: { gap: space.sm, paddingBottom: space.sm },
+  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   topRight: { flexDirection: 'row', gap: space.sm },
-  hint: {
-    flex: 1,
-    minHeight: touch,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingHorizontal: space.md,
-    borderRadius: radius.pill,
-    backgroundColor: colors.chromeScrim,
-  },
-  bottomBar: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    paddingTop: space.md,
-    paddingHorizontal: space.lg,
-    gap: space.md,
-    backgroundColor: colors.chromeScrim,
-  },
+  hint: { textAlign: 'center', alignSelf: 'center', maxWidth: 480 },
+  area: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  bottom: { paddingTop: space.md, gap: space.md },
+  slot: { justifyContent: 'center' },
+  slotHint: { textAlign: 'center' },
   error: {
     flexDirection: 'row',
     alignItems: 'flex-start',
@@ -431,31 +468,29 @@ const styles = StyleSheet.create({
     padding: space.md,
     borderRadius: radius.md,
     backgroundColor: colors.dangerSurface,
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 560,
   },
   errorText: { flex: 1, gap: 2 },
-  stripArea: { alignItems: 'center', gap: space.sm },
-  legend: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
-  swatch: { width: 14, height: 4, borderRadius: 2 },
+  legend: { gap: space.xs },
+  legendRow: { flexDirection: 'row', alignItems: 'center', gap: space.sm },
+  swatch: { width: 18, height: 5, borderRadius: 2 },
   controls: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   side: { flex: 1, alignItems: 'flex-start' },
   shutter: {
-    width: SHUTTER,
-    height: SHUTTER,
-    borderRadius: SHUTTER / 2,
     borderWidth: 4,
     borderColor: colors.frame,
     alignItems: 'center',
     justifyContent: 'center',
   },
   shutterInner: {
-    width: SHUTTER - 16,
-    height: SHUTTER - 16,
-    borderRadius: (SHUTTER - 16) / 2,
     backgroundColor: colors.frame,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  permission: { flex: 1, backgroundColor: colors.chrome, paddingHorizontal: space.xl, justifyContent: 'space-between' },
-  permissionBody: { gap: space.lg, marginTop: space.xxxl },
+  permission: { flex: 1, paddingHorizontal: space.xl, justifyContent: 'space-between' },
+  permissionBody: { gap: space.xl, alignItems: 'center' },
+  permissionPlate: { padding: space.lg, gap: space.md, alignSelf: 'stretch' },
   permissionActions: { gap: space.sm, alignItems: 'stretch' },
 });
