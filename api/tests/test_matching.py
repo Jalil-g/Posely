@@ -80,3 +80,16 @@ def test_too_few_landmarks_gives_no_match(library):
     pose = np.full((13, 2), np.nan)
     pose[:5] = library.poses[full_pose_index(library)][:5]
     assert match(pose, library) == []
+
+
+def test_prefers_library_poses_that_cover_the_users_landmarks():
+    # Same upper body; the full-body library pose should beat the one with
+    # no legs, even though both fit the shared landmarks perfectly.
+    user = np.array(
+        [[0.5, 0.1], [0.4, 0.2], [0.6, 0.2], [0.35, 0.3], [0.65, 0.3], [0.3, 0.4], [0.7, 0.4],
+         [0.45, 0.5], [0.55, 0.5], [0.45, 0.7], [0.55, 0.7], [0.45, 0.9], [0.55, 0.9]]
+    )
+    upper_only = user.copy()
+    upper_only[7:] = 0
+    lib = library_from_array(np.stack([upper_only, user]))
+    assert [m.id for m in match(user, lib, k=2)] == [1, 0]

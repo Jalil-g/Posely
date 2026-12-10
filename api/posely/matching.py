@@ -30,6 +30,11 @@ NAME_FILE = DATA_DIR / "name_arr.json"
 # Two poses must share at least this many landmarks to be compared.
 MIN_SHARED_LANDMARKS = 6
 
+# Added to the score per unit of the user's landmarks a library pose lacks.
+# Without it, upper-body-only library poses (about 30% of the library has no
+# hips or legs) win for full-body photos, and the overlay has no legs to match.
+COVERAGE_WEIGHT = 0.3
+
 
 @dataclass(frozen=True)
 class Match:
@@ -90,6 +95,7 @@ def match(
     library: PoseLibrary,
     k: int = 3,
     min_shared: int = MIN_SHARED_LANDMARKS,
+    coverage_weight: float = COVERAGE_WEIGHT,
 ) -> list[Match]:
     """Return the ``k`` library poses closest to ``user_pose``, best first.
 
@@ -115,6 +121,7 @@ def match(
 
     sq = ((u_norm - l_norm) ** 2).sum(axis=2)  # (N, 13), 0 where not shared
     score = np.sqrt(sq.sum(axis=1) / np.maximum(count, 1))
+    score = score + coverage_weight * (1 - count / user_present.sum())
     score = np.where(count >= min_shared, score, np.inf)
 
     order = np.argsort(score, kind="stable")
