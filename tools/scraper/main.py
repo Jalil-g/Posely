@@ -7,7 +7,7 @@ import image_downloader
 class UnsplashImageDownloader:
     def __init__(self, query):
         self.querystring = {"query": f"{query}", "per_page": "20"}
-        self.headers = {"cookie": "ugid=aacdcdf3a2acebee349c2e196e621b975571725"}
+        self.headers = {}
         self.url = "https://unsplash.com/napi/search/photos"
 
         self.query = query
