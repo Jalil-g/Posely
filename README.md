@@ -18,7 +18,8 @@ December 2026. See [History](#history) for what changed.
 
 The screenshots are the app's own code rendered with react-native-web in a
 browser, with a CC0 photo as the camera feed
-([source](api/tests/fixtures/README.md)). Device screenshots are still to come.
+([source](api/tests/fixtures/README.md)). The app has not been run on a phone or
+simulator since the revival.
 
 ## How it works
 
@@ -207,7 +208,7 @@ called `mchacks`). The original version:
   photo, and a transparent skeleton) and overlaid them on the camera.
 
 The trained weights (about 2 GB) and the reference photos were never
-committed, so that version cannot be run from this repository. The December
+committed and no longer exist, so that version cannot be run again. The December
 2026 revival replaced the CNN with MediaPipe directly (which the CNN had been
 trained to imitate), returns landmarks instead of images, fixes the matching,
 upgrades the app to Expo SDK 58 and redesigns it. The CNN code and training

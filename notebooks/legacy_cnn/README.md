@@ -9,12 +9,12 @@ This code is kept for the record only:
 
 - The trained weights (`models/model3.pth`, roughly 2 GB because of a
   `Linear(262144, 2056)` layer) were never committed to this repository and
-  are not published anywhere. `model.py` will fail with `FileNotFoundError`.
+  no copy survives. `model.py` will fail with `FileNotFoundError`.
 - The training run in `../train.ipynb` covered about one pass over 894 images
   before it was interrupted, and inference ran with dropout still active
   (`model.eval()` was commented out), so predictions would have been noisy.
 - The reference photos in `images/` were scraped from Unsplash and were never
-  committed either.
+  committed either; they are also lost.
 
 The current API (`api/`) does not need any of this: it runs MediaPipe on the
 uploaded photo directly and matches the result against the committed pose
